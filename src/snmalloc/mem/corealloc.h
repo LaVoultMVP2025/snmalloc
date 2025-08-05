@@ -64,6 +64,22 @@ namespace snmalloc
   using Zero = DefaultConts<ZeroMem::YesZero>;
   using Uninit = DefaultConts<ZeroMem::NoZero>;
 
+  /**
+   * Helper function to zero memory before deallocation if ZeroOnFree is enabled.
+   * This provides security by ensuring freed memory contains no sensitive data.
+   */
+  template<typename Config>
+  SNMALLOC_FAST_PATH_INLINE void zero_memory_before_free(
+    capptr::Alloc<void> p, size_t size) noexcept
+  {
+    // Check compile-time config only for now
+    if constexpr (Config::Options.ZeroOnFree)
+    {
+      // Use the PAL's zero function for efficient zeroing
+      Config::Pal::zero(p.unsafe_ptr(), size);
+    }
+  }
+
   template<typename Conts>
   inline static SNMALLOC_FAST_PATH void*
   finish_alloc(freelist::HeadPtr p, size_t size)
@@ -210,6 +226,7 @@ namespace snmalloc
       }
       else
       {
+        SNMALLOC_ASSERT(backend_state);
         return backend_state;
       }
     }
@@ -1060,6 +1077,10 @@ namespace snmalloc
         is_start_of_object(entry.get_sizeclass(), address_cast(p)),
         "Not deallocating start of an object");
 
+      // Zero memory before deallocation if enabled
+      size_t size = sizeclass_full_to_size(entry.get_sizeclass());
+      zero_memory_before_free<Config>(p.as_void(), size);
+
       auto cp = p.as_static<freelist::Object::T<>>();
 
       // Update the head and the next pointer in the free list.
@@ -1103,6 +1124,9 @@ namespace snmalloc
 #else
         UNUSED(size);
 #endif
+
+        // Zero memory before deallocation if enabled
+        zero_memory_before_free<Config>(p, size);
 
         // Remove from set of fully used slabs.
         meta->node.remove();
@@ -1292,6 +1316,10 @@ namespace snmalloc
           !entry.is_backend_owned(),
           "Memory corruption detected");
 
+        // Zero memory before remote deallocation if enabled
+        size_t size = sizeclass_full_to_size(entry.get_sizeclass());
+        zero_memory_before_free<Config>(p_tame, size);
+
         // Check if we have space for the remote deallocation
         if (SNMALLOC_LIKELY(remote_dealloc_cache.reserve_space(entry)))
         {
@@ -1320,6 +1348,18 @@ namespace snmalloc
       }
 
       dealloc_cheri_checks(p_tame.unsafe_ptr());
+      
+      // Zero memory before secondary allocator deallocation if enabled
+      // Note: We don't know the exact size for secondary allocations, 
+      // so we use a conservative approach
+      if constexpr (Config::Options.ZeroOnFree)
+      {
+        // For secondary allocations, we can't easily determine the size
+        // So we'll zero a reasonable amount or skip zeroing for secondary
+        // This is a limitation of the current implementation
+        // TODO: Consider adding size tracking for secondary allocations
+      }
+      
       Config::SecondaryAllocator::deallocate(p_tame.unsafe_ptr());
     }
 

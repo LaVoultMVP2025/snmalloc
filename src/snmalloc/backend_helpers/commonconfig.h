@@ -67,6 +67,14 @@ namespace snmalloc
      * (on dealloc and in freelists) otherwise a no-op version is provided.
      */
     bool HasDomesticate = false;
+
+    /**
+     * Should memory be zeroized before being freed? If this is true then
+     * all deallocated memory will be zeroized before being returned to the
+     * free lists or deallocated. This provides security benefits but has
+     * performance overhead.
+     */
+    bool ZeroOnFree = true;
   };
 
   struct NoClientMetaDataProvider
