@@ -24,7 +24,7 @@ void test_zero_on_free()
   EXPECT(ptr != nullptr, "Allocation failed");
 
   // Fill memory with a pattern
-  std::memset(ptr, 0xAA, 1024);
+  memset(ptr, 0xAA, 1024);
 
   // Verify the pattern is there
   uint8_t* check_ptr = static_cast<uint8_t*>(ptr);
@@ -85,19 +85,19 @@ void test_zero_on_free_api()
   // Test dealloc_with_zero
   void* ptr1 = our_malloc(512);
   EXPECT(ptr1 != nullptr, "Allocation failed");
-  std::memset(ptr1, 0xBB, 512);
+  memset(ptr1, 0xBB, 512);
   our_free(ptr1);
 
   // Test dealloc_with_zero with size
   void* ptr2 = our_malloc(256);
   EXPECT(ptr2 != nullptr, "Allocation failed");
-  std::memset(ptr2, 0xCC, 256);
+  memset(ptr2, 0xCC, 256);
   our_free(ptr2);
 
   // Test dealloc_with_zero with size and alignment
   void* ptr3 = our_memalign(16, 128);
   EXPECT(ptr3 != nullptr, "Aligned allocation failed");
-  std::memset(ptr3, 0xDD, 128);
+  memset(ptr3, 0xDD, 128);
   our_free(ptr3);
 
   INFO("API test completed");
